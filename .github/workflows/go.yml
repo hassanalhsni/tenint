@@ -17,6 +17,14 @@ jobs:
       - run: go vet ./...
       - run: go run ./cmd/tenint-schemas
       - run: git diff --exit-code -- schemas
+      - name: Replay keyless fixture on Windows ARM
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          go build -o tenint.exe ./cmd/tenint
+          go build -o tenint-bridge.exe ./cmd/tenint-bridge
+          go build -o tenint-demo.exe ./cmd/tenint-demo
+          ./tenint-demo.exe replay
       - name: Build and smoke-test packaged Windows x64 release
         if: matrix.os == 'windows-2025'
         shell: pwsh
@@ -48,6 +56,9 @@ jobs:
           (cd releases && sha256sum --check tenint-0.1.0-linux-amd64.zip.sha256)
           smoke="$(mktemp -d)"
           unzip -q "$archive" -d "$smoke"
+          mkdir -p "$smoke/logs"
+          env -i PATH=/usr/bin:/bin "$smoke/tenint" report --input "$smoke/logs" --output "$smoke/report.html"
+          test -s "$smoke/report.html"
           output="$(env -i PATH=/usr/bin:/bin "$smoke/tenint-demo" replay)"
           printf '%s\n' "$output"
           grep -Fxq 'Allowed: AC-1 public ticket' <<< "$output"
