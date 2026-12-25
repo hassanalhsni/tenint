@@ -1,0 +1,10 @@
+filebeat.inputs:
+  - type: filestream
+    id: tenint-v1
+    paths: ["/var/log/tenint/tenint-*.ndjson"]
+    parsers:
+      - ndjson:
+          target: tenint
+          add_error_key: true
+output.console:
+  pretty: true

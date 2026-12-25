@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "revision": "chatwoot-test-1",
+  "roles": {
+    "requester": {"visibility":"own","tools":["search_tickets","get_ticket","list_replies"]},
+    "agent": {"visibility":"tenant","tools":["search_tickets","get_ticket","list_replies"]},
+    "org_admin": {"visibility":"tenant","tools":["search_tickets","get_ticket","list_replies"]}
+  }
+}

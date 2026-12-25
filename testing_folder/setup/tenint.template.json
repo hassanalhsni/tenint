@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "resource": "https://support.example.test/mcp",
+  "auth": {
+    "issuer": "https://replace-with-issuer.example.test/",
+    "jwks": "https://replace-with-issuer.example.test/keys",
+    "algorithms": ["RS256"],
+    "claims": {"subject":"/sub","tenant":"/org/id","scopes":"/scp"},
+    "requiredScope": "tickets:read"
+  },
+  "policy": "tenint.policy.json",
+  "adapter": {"type":"bridge","baseUrl":"https://localhost:9444","tokenEnv":"TENINT_CHATWOOT_BRIDGE_TOKEN"},
+  "audit": {"keyEnv":"TENINT_AUDIT_KEY","directory":"./logs"}
+}

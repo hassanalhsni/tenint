@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "resource": "https://support.example.com/mcp",
+  "auth": {
+    "issuer": "https://id.example.com/",
+    "jwks": "https://id.example.com/keys",
+    "algorithms": ["RS256"],
+    "claims": {"subject":"/sub","tenant":"/org/id","scopes":"/scp"},
+    "requiredScope": "tickets:read"
+  },
+  "policy": "policy.json",
+  "adapter": {"type":"postgres","urlEnv":"TENINT_DATABASE_URL"},
+  "audit": {"keyEnv":"TENINT_AUDIT_KEY","directory":"./logs"}
+}

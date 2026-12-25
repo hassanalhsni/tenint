@@ -1,0 +1,67 @@
+name: Go checks
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.12'
+          cache: true
+      - run: go test ./...
+      - run: go vet ./...
+      - run: go run ./cmd/tenint-schemas
+      - run: git diff --exit-code -- schemas
+      - name: Build and smoke-test packaged Windows x64 release
+        if: matrix.os == 'windows-2025'
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ARCH -ne 'X64') { throw "Expected x64 runner, got $env:RUNNER_ARCH" }
+          go run ./cmd/tenint-release
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
+          $name = 'tenint-0.1.0-windows-amd64.zip'
+          $archive = Join-Path $PWD "releases/$name"
+          $expected = ((Get-Content "$archive.sha256" -Raw) -split '\s+')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash
+          if ($actual -ine $expected) { throw "SHA-256 mismatch for $name" }
+          $smoke = Join-Path $env:RUNNER_TEMP 'tenint-smoke-windows-amd64'
+          New-Item -ItemType Directory -Force $smoke | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $smoke -Force
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $output = & (Join-Path $smoke 'tenint-demo.exe') replay
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged replay failed' }
+          $output | ForEach-Object { Write-Host $_ }
+          foreach ($line in @('Allowed: AC-1 public ticket', 'Blocked: BE-1 (NOT_FOUND)', 'Expired token: 401; fresh token: recovered')) {
+            if ($output -notcontains $line) { throw "Missing replay output: $line" }
+          }
+      - name: Build and smoke-test packaged Linux x64 release
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          test "$RUNNER_ARCH" = X64
+          go run ./cmd/tenint-release
+          archive="releases/tenint-0.1.0-linux-amd64.zip"
+          (cd releases && sha256sum --check tenint-0.1.0-linux-amd64.zip.sha256)
+          smoke="$(mktemp -d)"
+          unzip -q "$archive" -d "$smoke"
+          output="$(env -i PATH=/usr/bin:/bin "$smoke/tenint-demo" replay)"
+          printf '%s\n' "$output"
+          grep -Fxq 'Allowed: AC-1 public ticket' <<< "$output"
+          grep -Fxq 'Blocked: BE-1 (NOT_FOUND)' <<< "$output"
+          grep -Fxq 'Expired token: 401; fresh token: recovered' <<< "$output"
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.12'
+          cache: true
+      - run: CGO_ENABLED=1 go test -race ./...
+      - run: go test -fuzz=FuzzProjectionTenant -fuzztime=10s ./internal/core
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run: govulncheck ./...

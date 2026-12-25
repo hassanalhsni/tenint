@@ -1,0 +1,58 @@
+name: tenint-chatwoot
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: chatwoot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CHATWOOT_POSTGRES_PASSWORD:?set in .env}
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - chatwoot_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chatwoot"]
+      interval: 5s
+      retries: 30
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+  rails:
+    image: chatwoot/chatwoot@sha256:07a3aa251e5dcf605d63abcc4bded935247a8a811102867f41d93b8e765c72c5
+    command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
+    environment: &chatwoot_env
+      RAILS_ENV: production
+      NODE_ENV: production
+      INSTALLATION_ENV: docker
+      FRONTEND_URL: http://localhost:3000
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:?set in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_DATABASE: chatwoot
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: ${CHATWOOT_POSTGRES_PASSWORD:?set in .env}
+      REDIS_URL: redis://redis:6379
+      ENABLE_ACCOUNT_SIGNUP: "false"
+      TENINT_SEED_AGENT_PASSWORD: ${TENINT_SEED_AGENT_PASSWORD:?set in .env}
+      RAILS_LOG_TO_STDOUT: "true"
+      RAILS_SERVE_STATIC_FILES: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./seed_chatwoot.rb:/app/tenint_seed.rb:ro
+      - ./finish_onboarding.rb:/app/tenint_finish_onboarding.rb:ro
+  sidekiq:
+    image: chatwoot/chatwoot@sha256:07a3aa251e5dcf605d63abcc4bded935247a8a811102867f41d93b8e765c72c5
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    environment: *chatwoot_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+volumes:
+  chatwoot_pg:

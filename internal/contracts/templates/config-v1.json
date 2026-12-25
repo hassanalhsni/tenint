@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "resource": {
+      "type": "string",
+      "format": "uri"
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "format": "uri"
+        },
+        "jwks": {
+          "type": "string",
+          "format": "uri"
+        },
+        "algorithms": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "RS256",
+              "RS384",
+              "RS512",
+              "ES256",
+              "ES384",
+              "ES512",
+              "PS256",
+              "PS384",
+              "PS512"
+            ]
+          }
+        },
+        "claims": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "format": "starts_with",
+              "pattern": "^\\/.*"
+            },
+            "tenant": {
+              "type": "string",
+              "format": "starts_with",
+              "pattern": "^\\/.*"
+            },
+            "scopes": {
+              "type": "string",
+              "format": "starts_with",
+              "pattern": "^\\/.*"
+            }
+          },
+          "required": [
+            "subject",
+            "tenant",
+            "scopes"
+          ],
+          "additionalProperties": false
+        },
+        "requiredScope": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "issuer",
+        "jwks",
+        "algorithms",
+        "claims",
+        "requiredScope"
+      ],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "postgres"
+            },
+            "urlEnv": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            }
+          },
+          "required": [
+            "type",
+            "urlEnv"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "bridge"
+            },
+            "baseUrl": {
+              "type": "string",
+              "format": "uri"
+            },
+            "tokenEnv": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            }
+          },
+          "required": [
+            "type",
+            "baseUrl",
+            "tokenEnv"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "keyEnv": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "keyEnv"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "resource",
+    "auth",
+    "policy",
+    "adapter",
+    "audit"
+  ],
+  "additionalProperties": false
+}
