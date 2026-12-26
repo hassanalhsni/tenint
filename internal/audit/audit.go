@@ -44,6 +44,7 @@ type Sink struct {
 	directory string
 	mu        sync.Mutex
 	stdout    io.Writer
+	now       func() time.Time
 }
 
 var policyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -54,7 +55,7 @@ func New(key64, directory string) (*Sink, error) {
 	if e != nil || len(key) != 32 {
 		return nil, errors.New("invalid audit key")
 	}
-	return &Sink{key: key, directory: directory, stdout: os.Stdout}, nil
+	return &Sink{key: key, directory: directory, stdout: os.Stdout, now: time.Now}, nil
 }
 func (s *Sink) Check() error {
 	if s.directory == "" {
@@ -96,8 +97,9 @@ func (s *Sink) hash(domain string, parts ...string) string {
 func (s *Sink) Write(e Event, p *core.Principal) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now().UTC()
 	e.V = 1
-	e.Time = time.Now().UTC().Format(time.RFC3339Nano)
+	e.Time = now.Format(time.RFC3339Nano)
 	e.EventID = UUID()
 	if p != nil {
 		tenant := s.hash("tenant", p.Issuer, p.Tenant)
@@ -117,7 +119,7 @@ func (s *Sink) Write(e Event, p *core.Principal) error {
 		if err = os.MkdirAll(s.directory, 0700); err != nil {
 			return err
 		}
-		file := filepath.Join(s.directory, "tenint-"+time.Now().UTC().Format("2006-01-02")+".ndjson")
+		file := filepath.Join(s.directory, "tenint-"+now.Format("2006-01-02")+".ndjson")
 		f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 		if err != nil {
 			return err

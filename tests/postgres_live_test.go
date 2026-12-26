@@ -69,6 +69,7 @@ func TestPostgresRLSLive(t *testing.T) {
 	if e = reader.Check(ctx); e != nil {
 		t.Fatalf("readiness/RLS check: %v", e)
 	}
+	runAdapterConformance(t, reader, conformanceIDs{"https://test-issuer/", "A-1", "A-2", "B-1", "R-1"})
 	alice := core.Principal{Issuer: "https://test-issuer/", Subject: "alice", Tenant: "acme"}
 	e = reader.WithRequest(ctx, alice, func(a core.Adapter) error {
 		m, e := a.Membership(ctx, alice)
@@ -113,6 +114,32 @@ func TestPostgresRLSLive(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	t.Run("rollback clears request context before pool reuse", func(t *testing.T) {
+		rollback := fmt.Errorf("synthetic rollback")
+		if got := reader.WithRequest(ctx, admin, func(a core.Adapter) error {
+			if err := a.SetVisibility(ctx, core.Tenant); err != nil {
+				return err
+			}
+			return rollback
+		}); got != rollback {
+			t.Fatalf("rollback result: %v", got)
+		}
+		if err := reader.WithRequest(ctx, alice, func(a core.Adapter) error {
+			if err := a.SetVisibility(ctx, core.Own); err != nil {
+				return err
+			}
+			rows, err := a.Search(ctx, core.Context{Principal: alice, Visibility: core.Own}, "Import")
+			if err != nil {
+				return err
+			}
+			if len(rows) != 1 || rows[0].TicketID != "A-1" {
+				t.Fatalf("pooled transaction leaked prior visibility: %+v", rows)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
 	if _, e = owner.Exec(ctx, `UPDATE memberships SET active=false WHERE issuer='https://test-issuer/' AND subject='alice' AND tenant='acme'`); e != nil {
 		t.Fatal(e)
 	}

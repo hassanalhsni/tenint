@@ -14,17 +14,44 @@ jobs:
           go-version: '1.26.12'
           cache: true
       - run: go test ./...
+      - name: Config-only policy and backend matrix
+        run: go test -v ./internal/config -run TestConfigOnlyPolicyAndBackendChanges -count=1
+      - name: HTTPS adapter conformance matrix
+        run: go test -v ./tests -run TestBridgeAdapterConformance -count=1
       - run: go vet ./...
       - run: go run ./cmd/tenint-schemas
       - run: git diff --exit-code -- schemas
-      - name: Replay keyless fixture on Windows ARM
+      - name: README commands and keyless replay contract
+        shell: pwsh
+        run: |
+          $readme = Get-Content README.md -Raw
+          foreach ($line in @('go test ./...', 'go run ./cmd/tenint-schemas', 'go run ./cmd/tenint-release', 'tenint-demo replay', 'Allowed: AC-1 public ticket', 'Blocked: BE-1 (NOT_FOUND)', 'Expired token: 401; fresh token: recovered')) {
+            if (-not $readme.Contains($line)) { throw "README is missing: $line" }
+          }
+          go test ./examples/agent
+          if ($LASTEXITCODE -ne 0) { throw 'README reference host tests failed' }
+      - name: Build and smoke-test packaged Windows ARM64 release
         if: matrix.os == 'windows-11-arm'
         shell: pwsh
         run: |
-          go build -o tenint.exe ./cmd/tenint
-          go build -o tenint-bridge.exe ./cmd/tenint-bridge
-          go build -o tenint-demo.exe ./cmd/tenint-demo
-          ./tenint-demo.exe replay
+          if ($env:RUNNER_ARCH -ne 'ARM64') { throw "Expected ARM64 runner, got $env:RUNNER_ARCH" }
+          go run ./cmd/tenint-release
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
+          $name = 'tenint-0.1.0-windows-arm64.zip'
+          $archive = Join-Path $PWD "releases/$name"
+          $expected = ((Get-Content "$archive.sha256" -Raw) -split '\s+')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash
+          if ($actual -ine $expected) { throw "SHA-256 mismatch for $name" }
+          $smoke = Join-Path $env:RUNNER_TEMP 'tenint-smoke-windows-arm64'
+          New-Item -ItemType Directory -Force $smoke | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $smoke -Force
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $output = & (Join-Path $smoke 'tenint-demo.exe') replay
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged replay failed' }
+          $output | ForEach-Object { Write-Host $_ }
+          foreach ($line in @('Allowed: AC-1 public ticket', 'Blocked: BE-1 (NOT_FOUND)', 'Expired token: 401; fresh token: recovered')) {
+            if ($output -notcontains $line) { throw "Missing replay output: $line" }
+          }
       - name: Build and smoke-test packaged Windows x64 release
         if: matrix.os == 'windows-2025'
         shell: pwsh

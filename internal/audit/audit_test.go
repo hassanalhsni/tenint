@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAuditRedactionAndReport(t *testing.T) {
@@ -54,5 +55,40 @@ func TestAuditRedactionAndReport(t *testing.T) {
 	}
 	if _, e = Report(dir, output); e == nil {
 		t.Fatal("accepted invalid event")
+	}
+}
+
+func TestAuditUTCDailyRollover(t *testing.T) {
+	dir := t.TempDir()
+	sink, err := New(base64.StdEncoding.EncodeToString(make([]byte, 32)), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink.stdout = &strings.Builder{}
+	clock := time.Date(2026, 12, 26, 23, 59, 59, 0, time.UTC)
+	sink.now = func() time.Time { return clock }
+	event := Event{TraceID: UUID(), Operation: "tools/call", Decision: "deny", Reason: "FORBIDDEN", Policy: "matrix-1"}
+	if err := sink.Write(event, nil); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(2 * time.Second)
+	if err := sink.Write(event, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"tenint-2026-12-26.ndjson", "tenint-2026-12-27.ndjson"} {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved Event
+		if err := json.Unmarshal(b, &saved); err != nil {
+			t.Fatal(err)
+		}
+		if err := Validate(saved); err != nil {
+			t.Fatal(err)
+		}
+		if saved.Time[:10] != name[7:17] {
+			t.Fatalf("event date %s does not match file %s", saved.Time, name)
+		}
 	}
 }

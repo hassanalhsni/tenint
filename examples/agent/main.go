@@ -100,6 +100,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	llmHTTP.Timeout = 30 * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	client := mcp.NewClient(&mcp.Implementation{Name: "tenint-reference-agent", Version: "0.1.0"}, nil)
