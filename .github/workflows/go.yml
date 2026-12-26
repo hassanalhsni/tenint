@@ -24,6 +24,8 @@ jobs:
       - name: README commands and keyless replay contract
         shell: pwsh
         run: |
+          go run ./cmd/tenint-readme -check
+          if ($LASTEXITCODE -ne 0) { throw 'README agent source differs from the tested example' }
           $readme = Get-Content README.md -Raw
           foreach ($line in @('go test ./...', 'go run ./cmd/tenint-schemas', 'go run ./cmd/tenint-release', 'tenint-demo replay', 'Allowed: AC-1 public ticket', 'Blocked: BE-1 (NOT_FOUND)', 'Expired token: 401; fresh token: recovered')) {
             if (-not $readme.Contains($line)) { throw "README is missing: $line" }
