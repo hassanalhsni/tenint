@@ -87,6 +87,13 @@ func TestConfigOnlyPolicyAndBackendChanges(t *testing.T) {
 	if _, ok := core.Authorize(loaded.Policy, m, "search_tickets"); !ok {
 		t.Fatal("permitted tool denied")
 	}
+	requester["tools"] = []string{"search_tickets", "unsafe_tool"}
+	write("policy.json", policy)
+	if _, err := Load(filepath.Join(dir, "tenint.json")); err == nil {
+		t.Fatal("invalid policy tool accepted")
+	}
+	requester["tools"] = []string{"search_tickets"}
+	write("policy.json", policy)
 	auth := cfg["auth"].(map[string]any)
 	claims := auth["claims"].(map[string]any)
 	claims["tenant"] = "/tenant_id"

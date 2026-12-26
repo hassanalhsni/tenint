@@ -5,10 +5,12 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 
 	"github.com/tenint/tenint/internal/adapters/bridge"
@@ -172,7 +174,16 @@ func runAdapterConformance(t *testing.T, adapter core.Adapter, ids conformanceID
 }
 
 func TestBridgeAdapterConformance(t *testing.T) {
-	server := httptest.NewTLSServer(fixturebridge.Handler("service-secret"))
+	fixture := fixturebridge.Handler("service-secret")
+	var revoked atomic.Bool
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if revoked.Load() && r.URL.Path == "/v1/membership" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("null"))
+			return
+		}
+		fixture.ServeHTTP(w, r)
+	}))
 	defer server.Close()
 	cert, err := x509.ParseCertificate(server.TLS.Certificates[0].Certificate[0])
 	if err != nil {
@@ -192,4 +203,17 @@ func TestBridgeAdapterConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 	runAdapterConformance(t, a, conformanceIDs{"fixture", "AC-1", "AC-2", "BE-1", "AR-1"})
+	t.Run("membership revocation and recovery", func(t *testing.T) {
+		alice := core.Principal{Issuer: "fixture", Subject: "alice", Tenant: "acme"}
+		revoked.Store(true)
+		m, err := a.Membership(context.Background(), alice)
+		if err != nil || m != nil {
+			t.Fatalf("revoked membership: %+v %v", m, err)
+		}
+		revoked.Store(false)
+		m, err = a.Membership(context.Background(), alice)
+		if err != nil || m == nil || m.Role != "requester" {
+			t.Fatalf("restored membership: %+v %v", m, err)
+		}
+	})
 }
