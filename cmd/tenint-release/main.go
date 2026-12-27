@@ -16,7 +16,7 @@ import (
 type target struct{ OS, Arch string }
 
 var targets = []target{{"windows", "arm64"}, {"windows", "amd64"}, {"linux", "amd64"}}
-var includes = []string{"README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "THREAT_MODEL.md", "project.md", "examples/agent/main.go", "examples/config/tenint.json", "examples/config/policy.json", "examples/bridge/openapi.yaml", "examples/monitoring/filebeat.yml", "examples/monitoring/README.md", "packages/adapters/postgres/migrations/001_init.sql", "schemas/audit-v1.json", "schemas/config-v1.json", "schemas/policy-v1.json"}
+var includes = []string{"README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "THREAT_MODEL.md", "design/tenint-wordmark.svg", "examples/config/tenint.json", "examples/config/policy.json", "examples/bridge/openapi.json", "packages/adapters/postgres/migrations/001_init.sql", "schemas/audit-v1.json", "schemas/config-v1.json", "schemas/policy-v1.json"}
 
 func main() {
 	if err := run(); err != nil {
@@ -42,7 +42,7 @@ func run() error {
 		if target.OS == "windows" {
 			suffix = ".exe"
 		}
-		for _, name := range []string{"tenint", "tenint-bridge", "tenint-demo"} {
+		for _, name := range []string{"tenint"} {
 			output := filepath.Join(directory, name+suffix)
 			cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-o", output, "./cmd/"+name)
 			cmd.Env = append(os.Environ(), "GOOS="+target.OS, "GOARCH="+target.Arch, "CGO_ENABLED=0")
@@ -58,7 +58,7 @@ func run() error {
 			return err
 		}
 		writer := zip.NewWriter(file)
-		for _, name := range []string{"tenint" + suffix, "tenint-bridge" + suffix, "tenint-demo" + suffix} {
+		for _, name := range []string{"tenint" + suffix} {
 			if err = add(writer, filepath.Join(directory, name), name); err != nil {
 				return err
 			}

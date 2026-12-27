@@ -1,0 +1,74 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Tenint HTTPS ticket bridge", "version": "1.0.0"},
+  "servers": [{"url": "https://tickets.example.com"}],
+  "security": [{"serviceToken": []}],
+  "components": {
+    "securitySchemes": {"serviceToken": {"type": "http", "scheme": "bearer"}},
+    "schemas": {
+      "Principal": {
+        "type": "object", "additionalProperties": false,
+        "required": ["issuer", "subject", "tenant"],
+        "properties": {"issuer": {"type": "string"}, "subject": {"type": "string"}, "tenant": {"type": "string"}}
+      },
+      "Context": {
+        "type": "object", "additionalProperties": false,
+        "required": ["issuer", "subject", "tenant", "visibility"],
+        "properties": {
+          "issuer": {"type": "string"}, "subject": {"type": "string"}, "tenant": {"type": "string"},
+          "visibility": {"type": "string", "enum": ["own", "tenant"]}
+        }
+      },
+      "Owner": {
+        "type": "object", "required": ["tenant", "requester", "ticketId"],
+        "properties": {"tenant": {"type": "string"}, "requester": {"type": "string"}, "ticketId": {"type": "string"}}
+      },
+      "Summary": {
+        "type": "object", "additionalProperties": false, "required": ["id", "subject", "status"],
+        "properties": {"id": {"type": "string"}, "subject": {"type": "string"}, "status": {"type": "string"}}
+      },
+      "Ticket": {
+        "type": "object", "required": ["id", "subject", "status", "description"],
+        "properties": {"id": {"type": "string"}, "subject": {"type": "string"}, "status": {"type": "string"}, "description": {"type": "string"}}
+      },
+      "Reply": {
+        "type": "object", "additionalProperties": false, "required": ["id", "createdAt", "body", "public"],
+        "properties": {"id": {"type": "string"}, "createdAt": {"type": "string", "format": "date-time"}, "body": {"type": "string"}, "public": {"const": true}}
+      }
+    }
+  },
+  "paths": {
+    "/v1/health": {"get": {"responses": {"200": {"description": "Ready", "content": {"application/json": {"schema": {
+      "type": "object", "additionalProperties": false, "required": ["version", "ready"],
+      "properties": {"version": {"const": 1}, "ready": {"const": true}}
+    }}}}}}},
+    "/v1/membership": {"post": {
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Principal"}}}},
+      "responses": {"200": {"description": "Current active membership or null", "content": {"application/json": {"schema": {
+        "oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["role", "ceiling"],
+          "properties": {"role": {"type": "string"}, "ceiling": {"type": "string", "enum": ["own", "tenant"]}}}]
+      }}}}}
+    }},
+    "/v1/search": {"post": {
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {
+        "type": "object", "required": ["context", "query"],
+        "properties": {"context": {"$ref": "#/components/schemas/Context"}, "query": {"type": "string", "maxLength": 200}}
+      }}}},
+      "responses": {"200": {"description": "At most ten scoped summary rows, newest first"}}
+    }},
+    "/v1/get": {"post": {
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {
+        "type": "object", "required": ["context", "id"],
+        "properties": {"context": {"$ref": "#/components/schemas/Context"}, "id": {"type": "string", "maxLength": 128}}
+      }}}},
+      "responses": {"200": {"description": "Scoped ticket row or null"}}
+    }},
+    "/v1/replies": {"post": {
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {
+        "type": "object", "required": ["context", "id"],
+        "properties": {"context": {"$ref": "#/components/schemas/Context"}, "id": {"type": "string", "maxLength": 128}}
+      }}}},
+      "responses": {"200": {"description": "Scoped reply rows or null"}}
+    }}
+  }
+}

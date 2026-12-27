@@ -7,12 +7,3 @@ logs/
 .env
 .env.*
 *.log
-testing_folder/apikey.txt
-testing_folder/setup/.env
-testing_folder/runtime/
-testing_folder/**/.env
-testing_folder/**/secrets/
-testing_folder/**/runtime/
-testing_folder/chatwoot/
-testing_folder/reports/
-testing_folder/screenshots/

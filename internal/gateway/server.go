@@ -11,7 +11,6 @@ import (
 	"github.com/tenint/tenint/internal/core"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"sync/atomic"
 	"time"
@@ -94,6 +93,30 @@ type rpcMessage struct {
 	} `json:"params"`
 }
 
+type bufferedResponse struct {
+	header http.Header
+	code   int
+	body   bytes.Buffer
+	wroteHeader bool
+}
+
+func newBufferedResponse() *bufferedResponse {
+	return &bufferedResponse{header: make(http.Header), code: http.StatusOK}
+}
+func (r *bufferedResponse) Header() http.Header { return r.header }
+func (r *bufferedResponse) WriteHeader(code int) {
+	if !r.wroteHeader {
+		r.code = code
+		r.wroteHeader = true
+	}
+}
+func (r *bufferedResponse) Write(p []byte) (int, error) {
+	if !r.wroteHeader {
+		r.WriteHeader(http.StatusOK)
+	}
+	return r.body.Write(p)
+}
+
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	trace := audit.UUID()
@@ -149,7 +172,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	principal = &p
-	var recorder *httptest.ResponseRecorder
+	var recorder *bufferedResponse
 	e = s.Adapter.WithRequest(r.Context(), p, func(adapter core.Adapter) error {
 		membership, err := adapter.Membership(r.Context(), p)
 		if err != nil {
@@ -183,11 +206,11 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			s.addTool(server, name, adapter, ctx, &event, invalid)
 		}
 		handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 64 << 10, DisableLocalhostProtection: true})
-		recorder = httptest.NewRecorder()
+		recorder = newBufferedResponse()
 		request := r.Clone(r.Context())
 		request.Body = io.NopCloser(bytes.NewReader(body))
 		handler.ServeHTTP(recorder, request)
-		if recorder.Code >= 400 {
+		if recorder.code >= 400 {
 			event.Decision = "deny"
 			event.Reason = "INVALID_INPUT"
 		} else if msg.Method == "tools/list" || msg.Method == "other" {
@@ -229,8 +252,8 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add(k, v)
 		}
 	}
-	w.WriteHeader(recorder.Code)
-	_, _ = w.Write(recorder.Body.Bytes())
+	w.WriteHeader(recorder.code)
+	_, _ = w.Write(recorder.body.Bytes())
 }
 func (s *Server) addTool(server *mcp.Server, name string, adapter core.Adapter, c core.Context, event *audit.Event, invalid bool) {
 	fail := func(reason string) (*mcp.CallToolResult, any, error) {
