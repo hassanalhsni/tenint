@@ -16,7 +16,7 @@ import (
 type target struct{ OS, Arch string }
 
 var targets = []target{{"windows", "arm64"}, {"windows", "amd64"}, {"linux", "amd64"}}
-var includes = []string{"README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "THREAT_MODEL.md", "design/tenint-wordmark.svg", "examples/config/tenint.json", "examples/config/policy.json", "examples/bridge/openapi.json", "packages/adapters/postgres/migrations/001_init.sql", "schemas/audit-v1.json", "schemas/config-v1.json", "schemas/policy-v1.json"}
+var includes = []string{"README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "THREAT_MODEL.md", "design/tenint-wordmark-transparent.png", "examples/config/tenint.json", "examples/config/policy.json", "examples/bridge/openapi.json", "packages/adapters/postgres/migrations/001_init.sql", "schemas/audit-v1.json", "schemas/config-v1.json", "schemas/policy-v1.json"}
 
 func main() {
 	if err := run(); err != nil {
